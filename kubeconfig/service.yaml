@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nmap-mcp-Service
+spec:
+  type: NodePort
+  ports:
+    - port: 8080
+      targetPort: "nmap-mcp-http"
+      nodePort: 30080
+      protocol: TCP
+      name: "mcp-http"
+  selector:
+    app: nmap-mcp
+  externalIPs:
+    - 192.168.0.250

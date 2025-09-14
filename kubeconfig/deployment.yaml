@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nmap-mcp
+  labels:
+    app: nmap-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nmap-mcp
+  template:
+    metadata:
+      labels:
+        app: nmap-mcp
+    spec:
+      containers:
+        - name: nmap-mcp
+          image: invad3rsam/nmap-mcp
+          ports:
+            - containerPort: 8080
+              name: "nmap-mcp-http"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add: ["NET_RAW"]
+              drop: ["ALL"]
