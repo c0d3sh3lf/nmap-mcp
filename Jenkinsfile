@@ -21,7 +21,10 @@ pipeline {
                 script {
                     echo "[BUILD] Starting Docker build for ${dockerimagename}..."
                     try {
-                        dockerImage = docker.build(dockerimagename, "--no-cache --progress=plain .")
+                        // Build with verbose output using shell command
+                        sh "docker build --no-cache --progress=plain -t ${dockerimagename} ."
+                        // Get the image reference for pushing
+                        dockerImage = docker.image(dockerimagename)
                         echo "[BUILD] Docker image built successfully: ${dockerimagename}"
                     } catch (Exception e) {
                         echo "[BUILD ERROR] Failed to build Docker image: ${e.message}"
