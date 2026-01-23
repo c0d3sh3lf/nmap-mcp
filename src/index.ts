@@ -119,21 +119,25 @@ if (MODE === "stdio") {
   const transports = new Map<string, StreamableHTTPServerTransport>();
   const servers = new Map<string, McpServer>();
 
-  const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
-    const id = Math.random().toString(36).slice(2, 8);
-    const method = req.method || "";
-    const url = req.url || "";
-    console.error(`[REQ ${id}] ${method} ${url}`);
+  const httpServer = createServer(
+    async (req: IncomingMessage, res: ServerResponse) => {
+      const id = Math.random().toString(36).slice(2, 8);
+      const method = req.method || "";
+      const url = req.url || "";
+      console.error(`[REQ ${id}] ${method} ${url}`);
 
-    const setCors = () => {
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader(
-        "Access-Control-Allow-Headers",
-        "Accept, Content-Type, MCP-Protocol-Version, Mcp-Session-Id"
-      );
-      res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
-      res.setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE");
-    };
+      const setCors = () => {
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        res.setHeader(
+          "Access-Control-Allow-Headers",
+          "Accept, Content-Type, MCP-Protocol-Version, Mcp-Session-Id"
+        );
+        res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
+        res.setHeader(
+          "Access-Control-Allow-Methods",
+          "POST, GET, OPTIONS, DELETE"
+        );
+      };
 
     if (method === "GET" && url === "/healthz") {
       setCors();
