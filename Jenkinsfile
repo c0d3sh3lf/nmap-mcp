@@ -19,7 +19,14 @@ pipeline {
         stage ('Build Docker Image') {
             steps {
                 script {
-                    dockerImage = docker.build dockerimagename
+                    echo "[BUILD] Starting Docker build for ${dockerimagename}..."
+                    try {
+                        dockerImage = docker.build(dockerimagename, "--no-cache --progress=plain .")
+                        echo "[BUILD] Docker image built successfully: ${dockerimagename}"
+                    } catch (Exception e) {
+                        echo "[BUILD ERROR] Failed to build Docker image: ${e.message}"
+                        error("Docker build failed: ${e.message}")
+                    }
                 }
             }
         }
@@ -32,9 +39,12 @@ pipeline {
                 script {
                     def now = new Date()
                     img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
+                    echo "[PUSH] Pushing image with tag: ${img_tag}"
                     docker.withRegistry ('https://registry.hub.docker.com', registryCredential) {
                         dockerImage.push("${img_tag}")
+                        dockerImage.push("latest")
                     }
+                    echo "[PUSH] Image pushed successfully: ${dockerimagename}:${img_tag}"
                 }
             }
         }
@@ -42,8 +52,31 @@ pipeline {
         stage ("Deploying Nmap MCP on Cluster") {
             steps{
                 script {
-                    sh 'kubectl apply -f kubeconfig/deployment.yaml'
-                    sh 'kubectl apply -f kubeconfig/service.yaml'
+                    echo "[DEPLOY] Updating Kubernetes deployment with image tag: ${img_tag}"
+                    
+                    // First, ensure deployment and service exist
+                    def deploymentExists = sh(
+                        script: 'kubectl get deployment nmap-mcp --ignore-not-found',
+                        returnStdout: true
+                    ).trim()
+                    
+                    if (!deploymentExists) {
+                        echo "[DEPLOY] Deployment doesn't exist, creating it..."
+                        sh 'kubectl apply -f kubeconfig/deployment.yaml'
+                        sh 'kubectl apply -f kubeconfig/service.yaml'
+                    }
+                    
+                    // Update the deployment with the new image tag
+                    sh "kubectl set image deployment/nmap-mcp nmap-mcp=${dockerimagename}:${img_tag}"
+                    
+                    // Wait for rollout to complete
+                    sh 'kubectl rollout status deployment/nmap-mcp --timeout=5m'
+                    
+                    // Verify the deployment
+                    sh 'kubectl get deployment nmap-mcp'
+                    sh 'kubectl get pods -l app=nmap-mcp'
+                    
+                    echo "[DEPLOY] Deployment completed successfully with image: ${dockerimagename}:${img_tag}"
                 }
             }
         }

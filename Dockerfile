@@ -3,9 +3,9 @@ FROM node:22-alpine AS build
 RUN apk add --no-cache python3 make g++ nmap
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --verbose
 COPY . .
-RUN npm run build
+RUN npm run build && ls -la dist/
 
 # Runtime
 FROM node:22-alpine
