@@ -16,12 +16,8 @@ pipeline {
 
         stage ('Build Docker Image') {
             steps {
-                container('docker') {
-                    script {
-                        echo "[BUILD] Starting Docker build for ${dockerimagename}..."
-                        sh "docker build -t ${dockerimagename} ."
-                        echo "[BUILD] Docker image built successfully: ${dockerimagename}"
-                    }
+                script {
+                    dockerImage = docker.build dockerimagename
                 }
             }
         }
