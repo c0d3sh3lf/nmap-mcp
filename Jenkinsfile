@@ -16,6 +16,23 @@ pipeline {
             }
         }
 
+        stage ('Build NodeJS App') {
+            steps {
+                script {
+                    echo "[BUILD] Starting NodeJS build..."
+                    try {
+                        sh "npm install"
+                        sg "npm install --save-dev @types/node"
+                        sh "npm run build"
+                        echo "[BUILD] NodeJS build completed successfully"
+                    } catch (Exception e) {
+                        echo "[BUILD ERROR] Failed to build NodeJS app: ${e.message}"
+                        error("NodeJS build failed: ${e.message}")
+                    }
+                }
+            }
+        }
+
         stage ('Build Docker Image') {
             steps {
                 script {
@@ -35,51 +52,55 @@ pipeline {
         }
 
         stage ("Push Image to Docker Hub") {
-            environment{
-                registryCredential = 'docker-hub'
-            }
             steps {
-                script {
-                    def now = new Date()
-                    img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
-                    echo "[PUSH] Pushing image with tag: ${img_tag}"
-                    docker.withRegistry ('https://registry.hub.docker.com', registryCredential) {
-                        dockerImage.push("${img_tag}")
-                        dockerImage.push("latest")
-                    }
-                    echo "[PUSH] Image pushed successfully: ${dockerimagename}:${img_tag}"
+                container('docker') {
+                    script {
+                        def now = new Date()
+                        img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
+                        echo "[PUSH] Pushing image with tag: ${img_tag}"
+                        
+                        withCredentials([usernamePassword(credentialsId: 'docker-hub', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                            sh "docker login -u \$DOCKER_USER -p \$DOCKER_PASS"
+                            sh "docker tag ${dockerimagename} ${dockerimagename}:${img_tag}"
+                            sh "docker tag ${dockerimagename} ${dockerimagename}:latest"
+                            sh "docker push ${dockerimagename}:${img_tag}"
+                            sh "docker push ${dockerimagename}:latest"
+                        }
+                        echo "[PUSH] Image pushed successfully: ${dockerimagename}:${img_tag}"
                 }
             }
         }
 
         stage ("Deploying Nmap MCP on Cluster") {
             steps{
-                script {
-                    echo "[DEPLOY] Updating Kubernetes deployment with image tag: ${img_tag}"
-                    
-                    // First, ensure deployment and service exist
-                    def deploymentExists = sh(
-                        script: 'kubectl get deployment nmap-mcp --ignore-not-found',
-                        returnStdout: true
-                    ).trim()
-                    
-                    if (!deploymentExists) {
-                        echo "[DEPLOY] Deployment doesn't exist, creating it..."
-                        sh 'kubectl apply -f kubeconfig/deployment.yaml'
-                        sh 'kubectl apply -f kubeconfig/service.yaml'
+                container('kubectl') {
+                    script {
+                        echo "[DEPLOY] Updating Kubernetes deployment with image tag: ${img_tag}"
+                        
+                        // First, ensure deployment and service exist
+                        def deploymentExists = sh(
+                            script: 'kubectl get deployment nmap-mcp --ignore-not-found',
+                            returnStdout: true
+                        ).trim()
+                        
+                        if (!deploymentExists) {
+                            echo "[DEPLOY] Deployment doesn't exist, creating it..."
+                            sh 'kubectl apply -f kubeconfig/deployment.yaml'
+                            sh 'kubectl apply -f kubeconfig/service.yaml'
+                        }
+                        
+                        // Update the deployment with the new image tag
+                        sh "kubectl set image deployment/nmap-mcp nmap-mcp=${dockerimagename}:${img_tag}"
+                        
+                        // Wait for rollout to complete
+                        sh 'kubectl rollout status deployment/nmap-mcp --timeout=5m'
+                        
+                        // Verify the deployment
+                        sh 'kubectl get deployment nmap-mcp'
+                        sh 'kubectl get pods -l app=nmap-mcp'
+                        
+                        echo "[DEPLOY] Deployment completed successfully with image: ${dockerimagename}:${img_tag}"
                     }
-                    
-                    // Update the deployment with the new image tag
-                    sh "kubectl set image deployment/nmap-mcp nmap-mcp=${dockerimagename}:${img_tag}"
-                    
-                    // Wait for rollout to complete
-                    sh 'kubectl rollout status deployment/nmap-mcp --timeout=5m'
-                    
-                    // Verify the deployment
-                    sh 'kubectl get deployment nmap-mcp'
-                    sh 'kubectl get pods -l app=nmap-mcp'
-                    
-                    echo "[DEPLOY] Deployment completed successfully with image: ${dockerimagename}:${img_tag}"
                 }
             }
         }
