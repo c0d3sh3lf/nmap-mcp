@@ -41,9 +41,9 @@ pipeline {
                         // Build with verbose output using shell command
                         sh "docker build --no-cache --progress=plain -t ${dockerimagename} ."
                         // Get the image reference for pushing
-                        dockerImage = docker.image(dockerimagename)
                         echo "[BUILD] Docker image built successfully: ${dockerimagename}"
                     } catch (Exception e) {
+                        dockerImage = docker.image(dockerimagename)
                         echo "[BUILD ERROR] Failed to build Docker image: ${e.message}"
                         error("Docker build failed: ${e.message}")
                     }
@@ -128,4 +128,6 @@ pipeline {
             }
         }
     }
+}
+}
 }
