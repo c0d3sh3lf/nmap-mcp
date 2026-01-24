@@ -3,39 +3,7 @@ pipeline {
         dockerimagename = "invad3rsam/nmap-mcp"
         img_tag = ""
     }
-    agent {
-        kubernetes {
-            yaml '''
-apiVersion: v1
-kind: Pod
-metadata:
-  labels:
-    jenkins: agent
-spec:
-  containers:
-  - name: docker
-    image: docker:latest
-    command:
-    - cat
-    tty: true
-    volumeMounts:
-    - mountPath: /var/run/docker.sock
-      name: docker-sock
-    securityContext:
-      privileged: true
-  - name: kubectl
-    image: bitnami/kubectl:latest
-    command:
-    - cat
-    tty: true
-  volumes:
-  - name: docker-sock
-    hostPath:
-      path: /var/run/docker.sock
-      type: Socket
-'''
-        }
-    }
+    agent any
     stages {
         stage('Checkout Source'){
             steps {
@@ -81,34 +49,9 @@ spec:
 
         stage ("Deploying Nmap MCP on Cluster") {
             steps{
-                container('kubectl') {
-                    script {
-                        echo "[DEPLOY] Updating Kubernetes deployment with image tag: ${img_tag}"
-                        
-                        // First, ensure deployment and service exist
-                        def deploymentExists = sh(
-                            script: 'kubectl get deployment nmap-mcp --ignore-not-found',
-                            returnStdout: true
-                        ).trim()
-                        
-                        if (!deploymentExists) {
-                            echo "[DEPLOY] Deployment doesn't exist, creating it..."
-                            sh 'kubectl apply -f kubeconfig/deployment.yaml'
-                            sh 'kubectl apply -f kubeconfig/service.yaml'
-                        }
-                        
-                        // Update the deployment with the new image tag
-                        sh "kubectl set image deployment/nmap-mcp nmap-mcp=${dockerimagename}:${img_tag}"
-                        
-                        // Wait for rollout to complete
-                        sh 'kubectl rollout status deployment/nmap-mcp --timeout=5m'
-                        
-                        // Verify the deployment
-                        sh 'kubectl get deployment nmap-mcp'
-                        sh 'kubectl get pods -l app=nmap-mcp'
-                        
-                        echo "[DEPLOY] Deployment completed successfully with image: ${dockerimagename}:${img_tag}"
-                    }
+                script {
+                    sh 'kubectl apply -f kubeconfig/deployment.yaml'
+                    sh 'kubectl apply -f kubeconfig/service.yaml'
                 }
             }
         }
