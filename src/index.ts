@@ -26,7 +26,6 @@ try {
 
 /* ------------------------------- JSON Schemas ---------------------------------- */
 const PingInputSchema = {
-  $schema: "http://json-schema.org/draft-07/schema#",
   type: "object",
   additionalProperties: false,
   properties: {},
@@ -34,13 +33,16 @@ const PingInputSchema = {
 } as const;
 
 const RunNmapInputSchema = {
-  $schema: "http://json-schema.org/draft-07/schema#",
   type: "object",
   additionalProperties: false,
   properties: {
     target: { type: "string", minLength: 1, description: "IPv4 or hostname" },
     topPorts: { type: "integer", minimum: 1, maximum: 1000, default: 100 },
-    timing: { type: "string", enum: ["T0", "T1", "T2", "T3", "T4", "T5"], default: "T3" },
+    timing: {
+      type: "string",
+      enum: ["T0", "T1", "T2", "T3", "T4", "T5"],
+      default: "T3",
+    },
     udp: { type: "boolean", default: false },
   },
   required: ["target"],
@@ -55,12 +57,14 @@ function buildServer() {
     {
       title: "Ping",
       description: "Simple health check tool.",
-      inputSchema: PingInputSchema,
+      inputSchema: PingInputSchema as any,
     },
-    async () => {
+    async (_args: any) => {
       console.error("[TOOL] ping called");
-      return { content: [{ type: "text", text: "pong" }] };
-    }
+      return {
+        content: [{ type: "text" as const, text: "pong" }],
+      };
+    },
   );
 
   server.registerTool(
@@ -69,9 +73,9 @@ function buildServer() {
       title: "Run Nmap",
       description:
         "Conservative nmap scan on a single host/IP. Defaults: TCP connect (-sT), top 100 ports, -T3.",
-      inputSchema: RunNmapInputSchema,
+      inputSchema: RunNmapInputSchema as any,
     },
-    async (args: {
+    (async (args: {
       target: string;
       topPorts?: number;
       timing?: "T0" | "T1" | "T2" | "T3" | "T4" | "T5";
@@ -88,17 +92,22 @@ function buildServer() {
         });
         return {
           content: [
-            { type: "text", text: banner },
-            { type: "json", json: result },
+            { type: "text" as const, text: banner },
+            { type: "json" as const, json: result },
           ],
         };
       } catch (e: any) {
         return {
-          content: [{ type: "text", text: `${banner}\nError: ${e?.message ?? String(e)}` }],
+          content: [
+            {
+              type: "text" as const,
+              text: `${banner}\nError: ${e?.message ?? String(e)}`,
+            },
+          ],
           isError: true,
         };
       }
-    }
+    }) as any,
   );
 
   return server;
@@ -130,104 +139,118 @@ if (MODE === "stdio") {
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader(
           "Access-Control-Allow-Headers",
-          "Accept, Content-Type, MCP-Protocol-Version, Mcp-Session-Id"
+          "Accept, Content-Type, MCP-Protocol-Version, Mcp-Session-Id",
         );
         res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
         res.setHeader(
           "Access-Control-Allow-Methods",
-          "POST, GET, OPTIONS, DELETE"
+          "POST, GET, OPTIONS, DELETE",
         );
       };
 
-    if (method === "GET" && url === "/healthz") {
-      setCors();
-      res.writeHead(200, { "content-type": "text/plain" });
-      res.end("ok");
-      return;
-    }
-
-    if (method === "GET" && url === "/sessions") {
-      setCors();
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ sessions: Array.from(transports.keys()) }));
-      return;
-    }
-
-    if (method === "POST" && url === "/reset") {
-      setCors();
-      for (const sid of transports.keys()) {
-        try { transports.get(sid)?.close(); } catch {}
-      }
-      transports.clear();
-      servers.clear();
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ reset: true }));
-      return;
-    }
-
-    if (method === "OPTIONS" && url === "/mcp") {
-      setCors();
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-
-    if ((method === "POST" || method === "GET" || method === "DELETE") && url === "/mcp") {
-      try {
+      if (method === "GET" && url === "/healthz") {
         setCors();
-        res.setHeader("Connection", "close");
-
-        const sessionId = (req.headers["mcp-session-id"] as string | undefined) || undefined;
-        const existing = sessionId ? transports.get(sessionId) : undefined;
-
-        if (existing) {
-          console.error(`[REQ ${id}] using existing session ${sessionId}`);
-          await existing.handleRequest(req as any, res as any);
-          console.error(`[REQ ${id}] done; ended=${res.writableEnded}`);
-          return;
-        }
-
-        if (method !== "POST") {
-          res.writeHead(400, { "content-type": "application/json" });
-          res.end(JSON.stringify({
-            jsonrpc: "2.0",
-            error: { code: -32000, message: "Bad Request: No valid session ID provided" },
-            id: null,
-          }));
-          return;
-        }
-
-        const transport = new StreamableHTTPServerTransport({
-          sessionIdGenerator: () => randomUUID(),
-          onsessioninitialized: (sid: string) => {
-            transports.set(sid, transport);
-            servers.set(sid, server);
-            console.error(`[REQ ${id}] initialized session ${sid}`);
-          },
-        });
-
-        const server = buildServer();
-        await server.connect(transport);
-        await transport.handleRequest(req as any, res as any);
-        console.error(`[REQ ${id}] init handled; ended=${res.writableEnded}`);
-        return;
-      } catch (e: any) {
-        console.error(`[REQ ${id}] ERROR: ${e?.stack || e}`);
-        if (!res.headersSent) {
-          res.writeHead(500, { "content-type": "application/json" });
-        }
-        res.end(JSON.stringify({
-          jsonrpc: "2.0",
-          error: { code: -32603, message: e?.message ?? "Internal error" },
-          id: null,
-        }));
+        res.writeHead(200, { "content-type": "text/plain" });
+        res.end("ok");
         return;
       }
-    }
 
-    res.writeHead(404, { "content-type": "text/plain" });
-    res.end("Not Found");
-  });
+      if (method === "GET" && url === "/sessions") {
+        setCors();
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ sessions: Array.from(transports.keys()) }));
+        return;
+      }
+
+      if (method === "POST" && url === "/reset") {
+        setCors();
+        for (const sid of transports.keys()) {
+          try {
+            transports.get(sid)?.close();
+          } catch {}
+        }
+        transports.clear();
+        servers.clear();
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ reset: true }));
+        return;
+      }
+
+      if (method === "OPTIONS" && url === "/mcp") {
+        setCors();
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      if (
+        (method === "POST" || method === "GET" || method === "DELETE") &&
+        url === "/mcp"
+      ) {
+        try {
+          setCors();
+          res.setHeader("Connection", "close");
+
+          const sessionId =
+            (req.headers["mcp-session-id"] as string | undefined) || undefined;
+          const existing = sessionId ? transports.get(sessionId) : undefined;
+
+          if (existing) {
+            console.error(`[REQ ${id}] using existing session ${sessionId}`);
+            await existing.handleRequest(req as any, res as any);
+            console.error(`[REQ ${id}] done; ended=${res.writableEnded}`);
+            return;
+          }
+
+          if (method !== "POST") {
+            res.writeHead(400, { "content-type": "application/json" });
+            res.end(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                error: {
+                  code: -32000,
+                  message: "Bad Request: No valid session ID provided",
+                },
+                id: null,
+              }),
+            );
+            return;
+          }
+
+          const transport = new StreamableHTTPServerTransport({
+            sessionIdGenerator: () => randomUUID(),
+            onsessioninitialized: (sid: string) => {
+              transports.set(sid, transport);
+              servers.set(sid, server);
+              console.error(`[REQ ${id}] initialized session ${sid}`);
+            },
+          });
+
+          const server = buildServer();
+          await server.connect(transport);
+          await transport.handleRequest(req as any, res as any);
+          console.error(`[REQ ${id}] init handled; ended=${res.writableEnded}`);
+          return;
+        } catch (e: any) {
+          console.error(`[REQ ${id}] ERROR: ${e?.stack || e}`);
+          if (!res.headersSent) {
+            res.writeHead(500, { "content-type": "application/json" });
+          }
+          res.end(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              error: { code: -32603, message: e?.message ?? "Internal error" },
+              id: null,
+            }),
+          );
+          return;
+        }
+      }
+
+      res.writeHead(404, { "content-type": "text/plain" });
+      res.end("Not Found");
+    },
+  );
 
   httpServer.listen(PORT, () => {
     console.error(`[BOOT] MCP HTTP server listening on :${PORT} (path /mcp)`);

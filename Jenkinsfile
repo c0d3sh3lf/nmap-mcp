@@ -1,9 +1,12 @@
+def dockerImage
+
 pipeline {
     environment {
         dockerimagename = "invad3rsam/nmap-mcp"
         img_tag = ""
     }
     agent any
+
     stages {
         stage('Checkout Source'){
             steps {
@@ -17,28 +20,23 @@ pipeline {
         stage ('Build Docker Image') {
             steps {
                 script {
-                    dockerImage = docker.build dockerimagename
+                    dockerImage = docker.build("${dockerimagename}")
                 }
             }
         }
 
         stage ("Push Image to Docker Hub") {
             steps {
-                container('docker') {
-                    script {
-                        def now = new Date()
-                        img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
-                        echo "[PUSH] Pushing image with tag: ${img_tag}"
-                        
-                        withCredentials([usernamePassword(credentialsId: 'docker-hub', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
-                            sh "docker login -u \$DOCKER_USER -p \$DOCKER_PASS"
-                            sh "docker tag ${dockerimagename} ${dockerimagename}:${img_tag}"
-                            sh "docker tag ${dockerimagename} ${dockerimagename}:latest"
-                            sh "docker push ${dockerimagename}:${img_tag}"
-                            sh "docker push ${dockerimagename}:latest"
-                        }
-                        echo "[PUSH] Image pushed successfully: ${dockerimagename}:${img_tag}"
+                script {
+                    def now = new Date()
+                    img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
+                    echo "[PUSH] Pushing image with tag: ${img_tag}"
+                    
+                    docker.withRegistry('', 'docker-hub') {
+                        dockerImage.push("${img_tag}")
+                        dockerImage.push("latest")
                     }
+                    echo "[PUSH] Image pushed successfully: ${dockerimagename}:${img_tag}"
                 }
             }
         }
