@@ -1,11 +1,41 @@
 pipeline {
     environment {
         dockerimagename = "invad3rsam/nmap-mcp"
-        dockerImage = ""
-        recepientEmail = "sumit.shrivastava65@gmail.com"
         img_tag = ""
     }
-    agent any
+    agent {
+        kubernetes {
+            yaml '''
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    jenkins: agent
+spec:
+  containers:
+  - name: docker
+    image: docker:latest
+    command:
+    - cat
+    tty: true
+    volumeMounts:
+    - mountPath: /var/run/docker.sock
+      name: docker-sock
+    securityContext:
+      privileged: true
+  - name: kubectl
+    image: bitnami/kubectl:latest
+    command:
+    - cat
+    tty: true
+  volumes:
+  - name: docker-sock
+    hostPath:
+      path: /var/run/docker.sock
+      type: Socket
+'''
+        }
+    }
     stages {
         stage('Checkout Source'){
             steps {
@@ -16,36 +46,13 @@ pipeline {
             }
         }
 
-        stage ('Build NodeJS App') {
-            steps {
-                script {
-                    echo "[BUILD] Starting NodeJS build..."
-                    try {
-                        sh "npm install"
-                        sg "npm install --save-dev @types/node"
-                        sh "npm run build"
-                        echo "[BUILD] NodeJS build completed successfully"
-                    } catch (Exception e) {
-                        echo "[BUILD ERROR] Failed to build NodeJS app: ${e.message}"
-                        error("NodeJS build failed: ${e.message}")
-                    }
-                }
-            }
-        }
-
         stage ('Build Docker Image') {
             steps {
-                script {
-                    echo "[BUILD] Starting Docker build for ${dockerimagename}..."
-                    try {
-                        // Build with verbose output using shell command
-                        sh "docker build --no-cache --progress=plain -t ${dockerimagename} ."
-                        // Get the image reference for pushing
+                container('docker') {
+                    script {
+                        echo "[BUILD] Starting Docker build for ${dockerimagename}..."
+                        sh "docker build -t ${dockerimagename} ."
                         echo "[BUILD] Docker image built successfully: ${dockerimagename}"
-                    } catch (Exception e) {
-                        dockerImage = docker.image(dockerimagename)
-                        echo "[BUILD ERROR] Failed to build Docker image: ${e.message}"
-                        error("Docker build failed: ${e.message}")
                     }
                 }
             }
@@ -67,6 +74,7 @@ pipeline {
                             sh "docker push ${dockerimagename}:latest"
                         }
                         echo "[PUSH] Image pushed successfully: ${dockerimagename}:${img_tag}"
+                    }
                 }
             }
         }
@@ -111,7 +119,7 @@ pipeline {
             emailext to: "sumit.shrivastava65@gmail.com",
             from: "Jenkins (noreply.jenkins.sam@gmail.com)",
             subject: "Jenkins Build ${currentBuild.currentResult}: ${env.JOB_NAME}",
-            body: "${currentBuild.currentResult}: Job ${env.JOB_NAME}\nMore Info can be found here: ${env.BUILD_URL}",
+            body: "${currentBuild.currentResult}: Job ${env.JOB_NAME}\\nMore Info can be found here: ${env.BUILD_URL}",
             mimeType: 'text/html',
             attachLog: true // Attach the build log to the email
         }
@@ -128,6 +136,4 @@ pipeline {
             }
         }
     }
-}
-}
 }
