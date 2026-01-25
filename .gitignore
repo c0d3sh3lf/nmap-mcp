@@ -26,6 +26,7 @@ pids/
 .env.development.local
 
 # Build output
+dist/
 build/
 out/
 lib/
