@@ -1,39 +1,39 @@
+def dockerImage
+
 pipeline {
     environment {
         dockerimagename = "invad3rsam/nmap-mcp"
         dockerImage = ""
+        registryCredential = 'docker-hub'
         recepientEmail = "sumit.shrivastava65@gmail.com"
         img_tag = ""
     }
     agent any
+
     stages {
         stage('Checkout Source'){
             steps {
-                checkout scm: [$class: 'GitSCM', 
-                branches: [[name: '*/development']], 
-                userRemoteConfigs: [[credentialsId: 'github-fa-token', 
-                url: 'https://github.com/c0d3sh3lf/nmap-mcp']]]
+                checkout scm
             }
         }
 
         stage ('Build Docker Image') {
             steps {
                 script {
+                    echo "[BUILD] Building image: ${env.dockerimagename}"
                     dockerImage = docker.build dockerimagename
                 }
             }
         }
 
         stage ("Push Image to Docker Hub") {
-            environment{
-                registryCredential = 'docker-hub'
-            }
             steps {
                 script {
                     def now = new Date()
-                    img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
-                    docker.withRegistry ('https://registry.hub.docker.com', registryCredential) {
+                    img_tag = now.format("yyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
+                    docker.withRegistry( 'https://registry.hub.docker.com', registryCredential ) {
                         dockerImage.push("${img_tag}")
+                        dockerImage.push("latest")
                     }
                 }
             }
@@ -54,7 +54,7 @@ pipeline {
             emailext to: "sumit.shrivastava65@gmail.com",
             from: "Jenkins (noreply.jenkins.sam@gmail.com)",
             subject: "Jenkins Build ${currentBuild.currentResult}: ${env.JOB_NAME}",
-            body: "${currentBuild.currentResult}: Job ${env.JOB_NAME}\nMore Info can be found here: ${env.BUILD_URL}",
+            body: "${currentBuild.currentResult}: Job ${env.JOB_NAME}\\nMore Info can be found here: ${env.BUILD_URL}",
             mimeType: 'text/html',
             attachLog: true // Attach the build log to the email
         }

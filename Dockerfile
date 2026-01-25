@@ -4,6 +4,7 @@ RUN apk add --no-cache python3 make g++ nmap
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
+RUN npm install --save-dev @types/xml2js tsup tsx typescript 
 COPY . .
 RUN npm run build
 
