@@ -14,31 +14,14 @@ pipeline {
         stage('Checkout Source'){
             steps {
                 checkout scm
-                // checkout scm: [$class: 'GitSCM', 
-                // branches: [[name: '*/development']], 
-                // userRemoteConfigs: [[credentialsId: 'github-fa-token', 
-                // url: 'https://github.com/c0d3sh3lf/nmap-mcp']]]
             }
         }
 
         stage ('Build Docker Image') {
             steps {
-                // script {
-                //     echo "[BUILD] Building image: ${env.dockerimagename}"
-                //     dockerImage = docker.build("${env.dockerimagename}")
-                // }
                 script {
                     echo "[BUILD] Building image: ${env.dockerimagename}"
                     dockerImage = docker.build dockerimagename
-                    // def shortSha = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
-                    // def tag = "${env.BRANCH_NAME}-${env.BUILD_NUMBER}-${shortSha}".replaceAll('[^a-zA-Z0-9_.-]', '-')
-                    // def IMAGE_NAME = env.dockerimagename
-                    // sh """
-                    //     docker version
-                    //     docker build -t ${IMAGE_NAME}:${tag} .
-                    //     docker tag ${IMAGE_NAME}:${tag} ${IMAGE_NAME}:latest
-                    // """
-                    // echo "[BUILD] Image Built: ${IMAGE_NAME}:${tag} ${IMAGE_NAME}:latest"
                 }
             }
         }
@@ -52,15 +35,6 @@ pipeline {
                         dockerImage.push("${img_tag}")
                         dockerImage.push("latest")
                     }
-                    // def now = new Date()
-                    // img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
-                    // echo "[PUSH] Pushing image with tag: ${img_tag}"
-                    
-                    // docker.withRegistry('', 'docker-hub') {
-                    //     dockerImage.push("${img_tag}")
-                    //     dockerImage.push("latest")
-                    // }
-                    // echo "[PUSH] Image pushed successfully: ${env.dockerimagename}:${img_tag}"
                 }
             }
         }
