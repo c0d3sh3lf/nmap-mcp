@@ -19,29 +19,25 @@ pipeline {
 
         stage ('Build Docker Image') {
             steps {
-                container('docker') {
-                    script {
-                        echo "[BUILD] Building image: ${env.dockerimagename}"
-                        dockerImage = docker.build("${env.dockerimagename}")
-                    }
+                script {
+                    echo "[BUILD] Building image: ${env.dockerimagename}"
+                    dockerImage = docker.build("${env.dockerimagename}")
                 }
             }
         }
 
         stage ("Push Image to Docker Hub") {
             steps {
-                container('docker') {
-                    script {
-                        def now = new Date()
-                        img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
-                        echo "[PUSH] Pushing image with tag: ${img_tag}"
-                        
-                        docker.withRegistry('', 'docker-hub') {
-                            dockerImage.push("${img_tag}")
-                            dockerImage.push("latest")
-                        }
-                        echo "[PUSH] Image pushed successfully: ${env.dockerimagename}:${img_tag}"
+                script {
+                    def now = new Date()
+                    img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
+                    echo "[PUSH] Pushing image with tag: ${img_tag}"
+                    
+                    docker.withRegistry('', 'docker-hub') {
+                        dockerImage.push("${img_tag}")
+                        dockerImage.push("latest")
                     }
+                    echo "[PUSH] Image pushed successfully: ${env.dockerimagename}:${img_tag}"
                 }
             }
         }
