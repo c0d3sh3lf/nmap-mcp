@@ -3,6 +3,9 @@ def dockerImage
 pipeline {
     environment {
         dockerimagename = "invad3rsam/nmap-mcp"
+        dockerImage = ""
+        registryCredential = 'docker-hub'
+        recepientEmail = "sumit.shrivastava65@gmail.com"
         img_tag = ""
     }
     agent any
@@ -26,15 +29,16 @@ pipeline {
                 // }
                 script {
                     echo "[BUILD] Building image: ${env.dockerimagename}"
-                    def shortSha = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
-                    def tag = "${env.BRANCH_NAME}-${env.BUILD_NUMBER}-${shortSha}".replaceAll('[^a-zA-Z0-9_.-]', '-')
-                    def IMAGE_NAME = env.dockerimagename
-                    sh """
-                        docker version
-                        docker build -t ${IMAGE_NAME}:${tag} .
-                        docker tag ${IMAGE_NAME}:${tag} ${IMAGE_NAME}:latest
-                    """
-                    echo "[BUILD] Image Built: ${IMAGE_NAME}:${tag} ${IMAGE_NAME}:latest"
+                    dockerImage = docker.build dockerimagename
+                    // def shortSha = sh(script: "git rev-parse --short HEAD", returnStdout: true).trim()
+                    // def tag = "${env.BRANCH_NAME}-${env.BUILD_NUMBER}-${shortSha}".replaceAll('[^a-zA-Z0-9_.-]', '-')
+                    // def IMAGE_NAME = env.dockerimagename
+                    // sh """
+                    //     docker version
+                    //     docker build -t ${IMAGE_NAME}:${tag} .
+                    //     docker tag ${IMAGE_NAME}:${tag} ${IMAGE_NAME}:latest
+                    // """
+                    // echo "[BUILD] Image Built: ${IMAGE_NAME}:${tag} ${IMAGE_NAME}:latest"
                 }
             }
         }
@@ -43,14 +47,20 @@ pipeline {
             steps {
                 script {
                     def now = new Date()
-                    img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
-                    echo "[PUSH] Pushing image with tag: ${img_tag}"
-                    
-                    docker.withRegistry('', 'docker-hub') {
+                    img_tag = now.format("yyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
+                    docker.withRegistry( 'https://registry.hub.docker.com', registryCredential ) {
                         dockerImage.push("${img_tag}")
                         dockerImage.push("latest")
                     }
-                    echo "[PUSH] Image pushed successfully: ${env.dockerimagename}:${img_tag}"
+                    // def now = new Date()
+                    // img_tag = now.format("yyyyMMdd.HHmm", TimeZone.getTimeZone('UTC'))
+                    // echo "[PUSH] Pushing image with tag: ${img_tag}"
+                    
+                    // docker.withRegistry('', 'docker-hub') {
+                    //     dockerImage.push("${img_tag}")
+                    //     dockerImage.push("latest")
+                    // }
+                    // echo "[PUSH] Image pushed successfully: ${env.dockerimagename}:${img_tag}"
                 }
             }
         }
